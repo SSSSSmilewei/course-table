@@ -34,6 +34,19 @@ jobs:
           python tool/configure_android_island.py
           # file_picker 的 Java(11)/Kotlin(1.8) 目标不一致，Gradle 默认直接报错
           echo 'kotlin.jvm.target.validation.mode=warning' >> android/gradle.properties
+          # file_picker 按 android-34 编译，但它依赖的 androidx 要求 35 以上
+          cat >> android/build.gradle.kts <<'EOF'
+
+subprojects {
+    val raiseCompileSdk: (Project) -> Unit = { p ->
+        val ext = p.extensions.findByName("android")
+        ext?.javaClass?.methods
+            ?.firstOrNull { it.name == "setCompileSdk" && it.parameterCount == 1 }
+            ?.invoke(ext, 36)
+    }
+    if (state.executed) raiseCompileSdk(this) else afterEvaluate { raiseCompileSdk(this) }
+}
+EOF
 
       - name: Install dependencies
         run: flutter pub get
